@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คลังนิยาย</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&family=Sarabun:wght@400;500;700&display=swap">
+<style>
+/* Layout: a ruled school ledger. Red ruling, blue hand-lettered labels, one blue-bordered cover per novel, five to a row. */
+:root {
+  --bg: #ffffff; --surface: #ffffff; --ink: #1b2433; --muted: #667085;
+  --rule: #ef5a6f; --blue: #1f7aea; --blue-soft: #eef5fe; --line: #e3e7ee;
+  --tile-l: 92%; --tile-fg: #1b2433; --shadow: 0 6px 18px rgba(27, 36, 51, 0.12);
+  --font-hand: "Mali", "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  --font-body: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.ledger { border: 3px solid var(--rule); border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 30px rgba(31, 122, 234, 0.08); }
+.row { display: grid; grid-template-columns: 150px minmax(0, 1fr); border-bottom: 3px solid var(--rule); }
+.row:last-child { border-bottom: 0; }
+.row.head { background: linear-gradient(180deg, var(--blue-soft), #ffffff); }
+.row:not(.head) .cell-label { background: var(--blue-soft); }
+.cell-label {
+  border-right: 3px solid var(--rule); padding: 18px 10px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-hand); font-weight: 700; font-size: 28px; color: var(--blue); text-align: center; line-height: 1.15;
+}
+.row.head .cell-label { font-size: 32px; }
+.cell-body { padding: 16px 20px; min-width: 0; }
+.head .cell-body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between; }
+.head-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search { flex: 1 1 220px; max-width: 360px; border: 2px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
+.search:focus-visible { border-color: var(--blue); }
+.meta { color: var(--muted); font-size: 14px; }
+.status { min-height: 22px; margin: 10px 2px 0; font-size: 14px; color: var(--muted); }
+
+.shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 16px; }
+.slot { min-width: 0; }
+.cover {
+  display: block; width: 100%; aspect-ratio: 4 / 3; border: 3px solid var(--blue); border-radius: 8px; overflow: hidden;
+  box-shadow: 0 3px 10px rgba(31, 122, 234, 0.12); background: var(--surface); padding: 0; position: relative;
+}
+button.cover { transition: transform .15s ease, box-shadow .15s ease; }
+button.cover:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover .gen {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px; text-align: center;
+  font-family: var(--font-hand); font-weight: 700; font-size: 18px; line-height: 1.25; overflow: hidden;
+  background: hsl(var(--h, 215) 55% var(--tile-l)); color: var(--tile-fg);
+}
+.cover.empty { border-style: dashed; border-color: var(--line); background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
+button.cover.empty { border-color: var(--blue); color: var(--blue); }
+button.cover.empty:hover { background: var(--blue-soft); }
+.cover .plus { font-size: 40px; line-height: 1; font-weight: 500; }
+.cover .plus small { display: block; font-size: 13px; margin-top: 4px; font-family: var(--font-body); }
+.badge { position: absolute; right: 6px; bottom: 6px; background: var(--rule); color: #fff; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+.slot-title { margin: 8px 2px 0; font-size: 14px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.slot-author { margin: 0 2px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.nomatch { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(10, 14, 22, 0.6); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.overlay[hidden] { display: none; }
+.dialog { background: var(--surface); border: 3px solid var(--blue); border-radius: 10px; width: 100%; max-width: 760px; margin: auto; padding: 22px; position: relative; }
+.dialog.narrow { max-width: 420px; }
+.dialog.reader { max-width: 980px; }
+.dialog h2 { font-family: var(--font-hand); font-size: 24px; margin: 0 40px 4px 0; line-height: 1.3; overflow-wrap: anywhere; }
+.close { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; font-size: 26px; line-height: 1; color: var(--muted); }
+.close:hover { background: var(--blue-soft); color: var(--ink); }
+.detail { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 22px; margin-top: 14px; }
+.thumbs { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.thumb { width: 72px; height: 54px; border: 3px solid var(--line); border-radius: 3px; padding: 0; overflow: hidden; background: var(--surface); }
+.thumb.on { border-color: var(--blue); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.by { color: var(--muted); margin: 0 0 12px; }
+.synopsis { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 16px; }
+.label { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; margin: 0 0 6px; }
+.files { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--blue); background: var(--blue); color: #fff; border-radius: 8px; padding: 8px 14px; font-weight: 700; text-decoration: none; }
+.btn.sm { padding: 5px 12px; font-size: 14px; }
+body .btn.ghost { background: transparent; color: var(--blue); }
+body .btn.danger { border-color: var(--rule); background: transparent; color: var(--rule); }
+body .btn.danger.sure { background: var(--rule); color: #fff; }
+.btn:disabled { opacity: .55; cursor: default; }
+.file-row { display: flex; gap: 8px; align-items: stretch; }
+.file-row .btn:not(.file-link) { flex: none; }
+.file-link { justify-content: space-between; flex: 1; min-width: 0; background: var(--blue-soft); color: var(--ink); border-color: transparent; text-align: left; }
+.file-link span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label { font-weight: 700; font-size: 14px; }
+.field input[type="text"], .field input[type="password"], .field textarea { border: 2px solid var(--line); background: var(--bg); border-radius: 8px; padding: 8px 12px; width: 100%; }
+.field textarea { min-height: 96px; resize: vertical; }
+.field input:focus-visible, .field textarea:focus-visible { border-color: var(--blue); }
+.picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.picked li { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--blue-soft); border-radius: 6px; padding: 4px 6px 4px 12px; font-size: 14px; }
+.picked li span { min-width: 0; overflow-wrap: anywhere; }
+.picked button { border: 0; background: transparent; color: var(--rule); font-weight: 700; padding: 4px 8px; }
+.formnote { color: var(--rule); min-height: 22px; margin: 4px 0 0; font-size: 14px; }
+
+.reader-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.reader-scroll { position: relative; height: min(76vh, 900px); overflow: auto; background: var(--blue-soft); border-radius: 8px; padding: 12px; }
+.reader-scroll[hidden] { display: none; }
+.pgs { width: max-content; min-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pg { background: #ffffff; box-shadow: 0 2px 10px rgba(27, 36, 51, 0.15); flex: none; }
+.pg canvas { display: block; }
+
+@media (max-width: 760px) {
+  .row { grid-template-columns: 84px minmax(0, 1fr); }
+  .cell-label { font-size: 20px; padding: 12px 4px; }
+  .row.head .cell-label { font-size: 22px; }
+  .cell-body { padding: 12px; }
+  .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+  .detail { grid-template-columns: minmax(0, 1fr); }
+  .detail .viewer { max-width: 360px; }
+}
+@media (max-width: 440px) { .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { button.cover { transition: none; } button.cover:hover { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ledger" id="ledger"></div>
+  <p class="status" id="status" role="status">กำลังโหลดนิยาย…</p>
+</div>
+<div class="overlay" id="overlay" hidden></div>
+
+<script>
+(function () {
+  var CLASSES = [
+    { id: "5-1", label: "ม.5/1" },
+    { id: "5-2", label: "ม.5/2" },
+    { id: "5-3", label: "ม.5/3" }
+  ];
+  var MIN_SLOTS = 5;
+  var CHUNK = 3 * 1024 * 1024;
+  var MAX_FILE = 20 * 1024 * 1024;
+  var TOKEN = "";
+  try { TOKEN = localStorage.getItem("novel_token") || ""; } catch (e) {}
+  var canEdit = !!TOKEN;
+  var novels = [], query = "", loaded = false, lastFocus = null;
+
+  var ledger = document.getElementById("ledger");
+  var statusEl = document.getElementById("status");
+  var overlay = document.getElementById("overlay");
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === "class") el.className = attrs[k];
+      else if (k === "text") el.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      el.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return el;
+  }
+  function fileUrl(id) { return "/api/file/" + encodeURIComponent(id); }
+  function hue(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 360; return n; }
+  function setStatus(t) { statusEl.textContent = t || ""; }
+  function fmtSize(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+  function clsLabel(id) { var c = CLASSES.filter(function (x) { return x.id === id; })[0]; return c ? c.label : id; }
+  function randId() {
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+
+  /* ---------- api ---------- */
+  function setToken(t) {
+    TOKEN = t || ""; canEdit = !!TOKEN;
+    try { if (TOKEN) localStorage.setItem("novel_token", TOKEN); else localStorage.removeItem("novel_token"); } catch (e) {}
+  }
+  async function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({}, opts.headers);
+    if (TOKEN) opts.headers.Authorization = "Bearer " + TOKEN;
+    var res = await fetch("/api" + path, opts);
+    if (res.status === 401 && TOKEN && path !== "/login") { setToken(""); render(); }
+    if (!res.ok) {
+      var msg = "";
+      try { msg = (await res.json()).error; } catch (e) {}
+      var err = new Error(msg || "เกิดข้อผิดพลาด (" + res.status + ")"); err.status = res.status; throw err;
+    }
+    return res;
+  }
+  async function loadNovels() {
+    try {
+      var res = await api("/novels");
+      novels = await res.json(); loaded = true;
+      if (/^(กำลังโหลด|โหลดข้อมูลไม่สำเร็จ)/.test(statusEl.textContent)) setStatus("");
+    } catch (e) { if (!loaded) setStatus("โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้า"); }
+    renderShelves();
+  }
+  async function uploadFile(file, type, onProgress) {
+    var id = randId(), chunks = Math.max(1, Math.ceil(file.size / CHUNK));
+    for (var i = 0; i < chunks; i++) {
+      await api("/chunk?id=" + id + "&i=" + i, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file.slice(i * CHUNK, (i + 1) * CHUNK) });
+      if (onProgress) onProgress(i + 1, chunks);
+    }
+    await api("/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, type: type, size: file.size, chunks: chunks, name: file.name }) });
+    return id;
+  }
+
+  /* ---------- shelf ---------- */
+  function coverEl(n) {
+    var el = h("button", { class: "cover", type: "button", "aria-label": "เปิดดู " + n.title });
+    var gen = h("span", { class: "gen", text: n.title });
+    gen.style.setProperty("--h", hue(n.title));
+    el.appendChild(gen);
+    if (n.images && n.images.length) {
+      var img = h("img", { src: fileUrl(n.images[0]), alt: "", loading: "lazy" });
+      img.addEventListener("error", function () { img.remove(); });
+      img.addEventListener("load", function () { gen.hidden = true; });
+      el.appendChild(img);
+    }
+    if (n.pdfs && n.pdfs.length) el.appendChild(h("span", { class: "badge", text: "PDF" + (n.pdfs.length > 1 ? " ×" + n.pdfs.length : "") }));
+    return el;
+  }
+  function matches(n) {
+    if (!query) return true;
+    var q = query.toLowerCase();
+    return (n.title || "").toLowerCase().indexOf(q) >= 0 || (n.author || "").toLowerCase().indexOf(q) >= 0;
+  }
+
+  function render() {
+    ledger.textContent = "";
+    var admin = h("button", { class: "btn ghost sm", type: "button", text: canEdit ? "ออกจากระบบ" : "แอดมิน",
+      onclick: function () { if (canEdit) { setToken(""); render(); } else openLogin(); } });
+    ledger.appendChild(h("div", { class: "row head" },
+      h("div", { class: "cell-label", text: "คลังนิยาย" }),
+      h("div", { class: "cell-body" },
+        h("input", { class: "search", id: "search", type: "search", placeholder: "ค้นหาชื่อเรื่องหรือผู้แต่ง", "aria-label": "ค้นหานิยาย", value: query,
+          oninput: function (e) { query = e.target.value.trim(); renderShelves(); } }),
+        h("div", { class: "head-tools" }, h("span", { class: "meta", id: "count" }), admin))));
+    CLASSES.forEach(function (c) {
+      ledger.appendChild(h("div", { class: "row" },
+        h("div", { class: "cell-label", text: c.label }),
+        h("div", { class: "cell-body" }, h("div", { class: "shelf", id: "shelf-" + c.id }))));
+    });
+    renderShelves();
+  }
+
+  function renderShelves() {
+    var total = 0;
+    CLASSES.forEach(function (c) {
+      var shelf = document.getElementById("shelf-" + c.id);
+      if (!shelf) return;
+      shelf.textContent = "";
+      var all = novels.filter(function (n) { return n.cls === c.id; });
+      total += all.length;
+      var list = all.filter(matches);
+      list.forEach(function (n) {
+        var slot = h("div", { class: "slot" });
+        var cv = coverEl(n);
+        cv.addEventListener("click", function () { openDetail(n.id); });
+        slot.appendChild(cv);
+        slot.appendChild(h("p", { class: "slot-title", text: n.title }));
+        if (n.author) slot.appendChild(h("p", { class: "slot-author", text: n.author }));
+        shelf.appendChild(slot);
+      });
+      var used = list.length;
+      if (!query) {
+        if (canEdit) {
+          shelf.appendChild(h("div", { class: "slot" }, h("button", { class: "cover empty", type: "button", "aria-label": "เพิ่มนิยายใน " + c.label,
+            onclick: function () { openForm(c.id, null); } }, h("span", { class: "plus" }, "+", h("small", { text: "เพิ่มนิยาย" })))));
+          used++;
+        }
+        for (var i = used; i < MIN_SLOTS; i++) shelf.appendChild(h("div", { class: "slot" }, h("div", { class: "cover empty", "aria-hidden": "true" })));
+      } else if (!list.length) {
+        shelf.parentNode.replaceChild(h("p", { class: "nomatch", id: "shelf-" + c.id, text: "ไม่พบนิยายที่ตรงกับคำค้น" }), shelf);
+      }
+    });
+    var cnt = document.getElementById("count");
+    if (cnt) cnt.textContent = loaded ? "ทั้งหมด " + total + " เรื่อง" : "";
+  }
+
+  /* ---------- modal helpers ---------- */
+  var readerCleanup = null;
+  function openOverlay(content) {
+    lastFocus = document.activeElement;
+    overlay.textContent = "";
+    overlay.appendChild(content);
+    overlay.hidden = false;
+    document.body.style.overflow = "hidden";
+    var first = content.querySelector("input, textarea, .close");
+    if (first) first.focus();
+  }
+  function closeOverlay() {
+    if (readerCleanup) readerCleanup();
+    overlay.hidden = true; overlay.textContent = "";
+    document.body.style.overflow = "";
+    if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
+  }
+  overlay.addEventListener("mousedown", function (e) { if (e.target === overlay) closeOverlay(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !overlay.hidden) closeOverlay(); });
+
+  function dialog(title, sub, cls) {
+    var d = h("div", { class: "dialog" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("button", { class: "close", type: "button", "aria-label": "ปิด", onclick: closeOverlay, text: "×" }),
+      h("h2", { text: title }));
+    if (sub) d.appendChild(h("p", { class: "by", text: sub }));
+    return d;
+  }
+
+  /* ---------- admin login ---------- */
+  function openLogin() {
+    var d = dialog("เข้าสู่ระบบแอดมิน", "ใส่รหัสผ่านเพื่อเพิ่ม แก้ไข หรือลบนิยาย", "narrow");
+    var pw = h("input", { type: "password", id: "f-pw", autocomplete: "current-password" });
+    var note = h("p", { class: "formnote", role: "alert" });
+    var go = h("button", { class: "btn", type: "submit", text: "เข้าสู่ระบบ" });
+    var form = h("form", { onsubmit: async function (e) {
+      e.preventDefault(); go.disabled = true; note.textContent = "กำลังตรวจสอบ…";
+      try {
+        var res = await api("/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw.value }) });
+        setToken((await res.json()).token);
+        closeOverlay(); render();
+      } catch (err) { note.textContent = err.message; go.disabled = false; }
+    } },
+      h("div", { class: "field" }, h("label", { for: "f-pw", text: "รหัสผ่าน" }), pw), note, h("div", { class: "actions" }, go));
+    d.appendChild(form);
+    openOverlay(d);
+  }
+
+  /* ---------- detail ---------- */
+  function openDetail(id) {
+    var n = novels.filter(function (x) { return x.id === id; })[0];
+    if (!n) return;
+    var d = dialog(n.title, clsLabel(n.cls) + (n.author ? " · โดย " + n.author : ""));
+    var imgs = n.images || [];
+    var viewer = h("div", { class: "viewer" });
+    var main = h("div", { class: "cover" });
+    var gen = h("span", { class: "gen", text: n.title }); gen.style.setProperty("--h", hue(n.title));
+    main.appendChild(gen);
+    var mainImg = h("img", { alt: "ภาพปกของ " + n.title });
+    mainImg.addEventListener("load", function () { gen.hidden = true; });
+    mainImg.addEventListener("error", function () { mainImg.removeAttribute("src"); gen.hidden = false; });
+    main.appendChild(mainImg);
+    viewer.appendChild(main);
+    function show(i) {
+      mainImg.src = fileUrl(imgs[i]);
+      Array.prototype.forEach.call(viewer.querySelectorAll(".thumb"), function (t, k) { t.classList.toggle("on", k === i); });
+    }
+    if (imgs.length) {
+      if (imgs.length > 1) {
+        var th = h("div", { class: "thumbs" });
+        imgs.forEach(function (iid, i) {
+          th.appendChild(h("button", { class: "thumb", type: "button", "aria-label": "รูปที่ " + (i + 1), onclick: function () { show(i); } }, h("img", { src: fileUrl(iid), alt: "" })));
+        });
+        viewer.appendChild(th);
+      }
+      show(0);
+    }
+    var info = h("div", { class: "info" });
+    if (n.synopsis) { info.appendChild(h("p", { class: "label", text: "เรื่องย่อ" })); info.appendChild(h("p", { class: "synopsis", text: n.synopsis })); }
+    info.appendChild(h("p", { class: "label", text: "ไฟล์ PDF" }));
+    if (n.pdfs && n.pdfs.length) {
+      var ul = h("ul", { class: "files" });
+      n.pdfs.forEach(function (p) {
+        ul.appendChild(h("li", { class: "file-row" },
+          h("button", { class: "btn file-link", type: "button", onclick: function () { openReader(n, p); } },
+            h("span", { text: p.name || "นิยาย.pdf" }), h("span", { text: "อ่านเลย" })),
+          h("a", { class: "btn ghost", href: fileUrl(p.id), download: p.name || "นิยาย.pdf", text: "บันทึกไฟล์" })));
+      });
+      info.appendChild(ul);
+    } else info.appendChild(h("p", { class: "meta", text: "ยังไม่มีไฟล์ PDF" }));
+
+    if (canEdit) {
+      var del = h("button", { class: "btn danger", type: "button", text: "ลบเรื่องนี้" });
+      var armed = false;
+      del.addEventListener("click", function () {
+        if (!armed) { armed = true; del.textContent = "กดอีกครั้งเพื่อยืนยันการลบ"; del.classList.add("sure"); return; }
+        removeNovel(n, del);
+      });
+      info.appendChild(h("div", { class: "actions" },
+        h("button", { class: "btn ghost", type: "button", text: "แก้ไข", onclick: function () { openForm(n.cls, n); } }), del));
+    }
+    d.appendChild(h("div", { class: "detail" }, viewer, info));
+    openOverlay(d);
+  }
+
+  async function removeNovel(n, btn) {
+    btn.disabled = true; btn.textContent = "กำลังลบ…";
+    try {
+      await api("/novel/" + n.id, { method: "DELETE" });
+      closeOverlay();
+      setStatus("ลบ “" + n.title + "” แล้ว");
+      await loadNovels();
+    } catch (e) { btn.disabled = false; btn.textContent = "ลบไม่สำเร็จ ลองอีกครั้ง"; }
+  }
+
+  /* ---------- in-page PDF reader (pdf.js) ---------- */
+  var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  var pdfjsPromise = null;
+  function loadPdfjs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfjsPromise) return pdfjsPromise;
+    pdfjsPromise = new Promise(function (res, rej) {
+      var s = document.createElement("script");
+      s.src = PDFJS + "pdf.min.js";
+      s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; res(window.pdfjsLib); };
+      s.onerror = function () { pdfjsPromise = null; rej(new Error("load")); };
+      document.head.appendChild(s);
+    });
+    return pdfjsPromise;
+  }
+
+  function openReader(n, p) {
+    var dead = false, pdf = null, io = null, ratio = 1.414, zoom = 1, wraps = [];
+    var title = p.name || "นิยาย.pdf";
+    var d = dialog(title, null, "reader");
+    var counter = h("span", { class: "meta", text: "" });
+    var scroller = h("div", { class: "reader-scroll" });
+    var pagesEl = h("div", { class: "pgs" });
+    var msg = h("p", { class: "meta", text: "กำลังโหลดไฟล์ PDF…" });
+    scroller.appendChild(pagesEl); scroller.hidden = true;
+
+    function cleanup() {
+      dead = true;
+      if (io) io.disconnect();
+      if (pdf) { try { pdf.destroy(); } catch (e) {} }
+      readerCleanup = null;
+    }
+    function ctl(label, aria, fn) { return h("button", { class: "btn ghost sm", type: "button", "aria-label": aria, text: label, onclick: fn }); }
+    d.appendChild(h("div", { class: "reader-bar" },
+      ctl("← กลับ", "กลับไปหน้านิยาย", function () { cleanup(); openDetail(n.id); }),
+      ctl("−", "ย่อ", function () { setZoom(zoom / 1.25); }),
+      ctl("+", "ขยาย", function () { setZoom(zoom * 1.25); }),
+      counter,
+      h("a", { class: "btn ghost sm", href: fileUrl(p.id), download: title, text: "บันทึกไฟล์" }),
+      h("a", { class: "btn ghost sm", href: fileUrl(p.id), target: "_blank", rel: "noopener", text: "เปิดในแท็บใหม่ ↗" })));
+    d.appendChild(msg); d.appendChild(scroller);
+
+    function updateCounter() {
+      if (!pdf) return;
+      var mid = scroller.scrollTop + scroller.clientHeight / 3, cur = 1;
+      for (var i = 0; i < wraps.length; i++) { if (wraps[i].offsetTop <= mid) cur = i + 1; else break; }
+      counter.textContent = "หน้า " + cur + " / " + pdf.numPages;
+    }
+    var ticking = false;
+    scroller.addEventListener("scroll", function () {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(function () { ticking = false; updateCounter(); });
+    });
+    async function renderPage(num, wrap, w, dpr) {
+      try {
+        var page = await pdf.getPage(num);
+        var v1 = page.getViewport({ scale: 1 });
+        var vp = page.getViewport({ scale: (w / v1.width) * dpr });
+        var c = document.createElement("canvas");
+        c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+        c.style.width = w + "px"; c.style.height = Math.round(w * v1.height / v1.width) + "px";
+        await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+        wrap.style.height = c.style.height; wrap.appendChild(c);
+      } catch (e) { wrap.dataset.done = ""; }
+    }
+    function build() {
+      if (io) io.disconnect();
+      pagesEl.textContent = ""; wraps = [];
+      var w = Math.max(200, Math.floor((scroller.clientWidth - 24) * zoom));
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (var i = 1; i <= pdf.numPages; i++) {
+        var wrap = h("div", { class: "pg", "data-n": String(i) });
+        wrap.style.width = w + "px"; wrap.style.height = Math.round(w * ratio) + "px";
+        pagesEl.appendChild(wrap); wraps.push(wrap);
+      }
+      io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting && !e.target.dataset.done) { e.target.dataset.done = "1"; renderPage(+e.target.dataset.n, e.target, w, dpr); }
+        });
+      }, { root: scroller, rootMargin: "700px 0px" });
+      wraps.forEach(function (x) { io.observe(x); });
+      updateCounter();
+    }
+    function setZoom(z) {
+      if (!pdf) return;
+      zoom = Math.min(3, Math.max(0.5, z));
+      var frac = scroller.scrollHeight ? scroller.scrollTop / scroller.scrollHeight : 0;
+      build();
+      scroller.scrollTop = frac * scroller.scrollHeight;
+    }
+
+    readerCleanup = cleanup;
+    openOverlay(d);
+    (async function () {
+      try {
+        var lib = await loadPdfjs();
+        var res = await fetch(fileUrl(p.id));
+        if (!res.ok) throw new Error("fetch");
+        var buf = await res.arrayBuffer();
+        if (dead) return;
+        pdf = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
+        if (dead) { pdf.destroy(); return; }
+        var first = await pdf.getPage(1), v = first.getViewport({ scale: 1 });
+        ratio = v.height / v.width;
+        msg.hidden = true; scroller.hidden = false;
+        build();
+      } catch (e) {
+        if (!dead) msg.textContent = "เปิดไฟล์ในหน้านี้ไม่ได้ ลองกด “เปิดในแท็บใหม่” หรือ “บันทึกไฟล์” แทน";
+      }
+    })();
+  }
+
+  /* ---------- add / edit form ---------- */
+  var IMG_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+  function typeOf(f) {
+    var ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (ext === "pdf") return "application/pdf";
+    return IMG_TYPES[ext] || (f.type && IMG_TYPES[f.type.replace("image/", "")] ? f.type : "");
+  }
+
+  function openForm(cls, n) {
+    var editing = !!n;
+    var keepImages = editing ? (n.images || []).slice() : [];
+    var keepPdfs = editing ? (n.pdfs || []).slice() : [];
+    var removed = [], newImages = [], newPdfs = [];
+    var d = dialog(editing ? "แก้ไขนิยาย" : "เพิ่มนิยายใน " + clsLabel(cls));
+
+    var fTitle = h("input", { type: "text", id: "f-title", maxlength: "200", value: editing ? n.title : "" });
+    var fAuthor = h("input", { type: "text", id: "f-author", maxlength: "120", value: editing ? (n.author || "") : "" });
+    var fSyn = h("textarea", { id: "f-syn", maxlength: "4000" }); fSyn.value = editing ? (n.synopsis || "") : "";
+    var imgList = h("ul", { class: "picked" }), pdfList = h("ul", { class: "picked" });
+    var imgIn = h("input", { type: "file", id: "f-img", accept: "image/png,image/jpeg,image/gif,image/webp", multiple: true });
+    var pdfIn = h("input", { type: "file", id: "f-pdf", accept: "application/pdf,.pdf", multiple: true });
+    var note = h("p", { class: "formnote", role: "alert" });
+
+    function row(label, cb) { return h("li", null, h("span", { text: label }), h("button", { type: "button", onclick: cb, text: "เอาออก" })); }
+    function redraw() {
+      imgList.textContent = ""; pdfList.textContent = "";
+      keepImages.forEach(function (id, i) {
+        imgList.appendChild(row("รูปที่บันทึกไว้ " + (i + 1) + (i === 0 ? " (ภาพปก)" : ""), function () { removed.push(id); keepImages.splice(i, 1); redraw(); }));
+      });
+      newImages.forEach(function (f, i) {
+        imgList.appendChild(row(f.name + " · " + fmtSize(f.size) + (!keepImages.length && i === 0 ? " (ภาพปก)" : ""), function () { newImages.splice(i, 1); redraw(); }));
+      });
+      keepPdfs.forEach(function (p, i) {
+        pdfList.appendChild(row(p.name + (p.size ? " · " + fmtSize(p.size) : ""), function () { removed.push(p.id); keepPdfs.splice(i, 1); redraw(); }));
+      });
+      newPdfs.forEach(function (f, i) {
+        pdfList.appendChild(row(f.name + " · " + fmtSize(f.size), function () { newPdfs.splice(i, 1); redraw(); }));
+      });
+    }
+    function pick(input, list, wantPdf) {
+      input.addEventListener("change", function () {
+        Array.prototype.forEach.call(input.files, function (f) {
+          var t = typeOf(f);
+          if (wantPdf ? t !== "application/pdf" : (!t || t === "application/pdf")) { note.textContent = "“" + f.name + "” ไม่ใช่ไฟล์" + (wantPdf ? " PDF" : "รูปภาพ"); return; }
+          if (f.size > MAX_FILE) { note.textContent = "“" + f.name + "” ใหญ่เกิน 20 MB"; return; }
+          note.textContent = ""; list.push(f);
+        });
+        input.value = ""; redraw();
+      });
+    }
+    pick(imgIn, newImages, false); pick(pdfIn, newPdfs, true);
+    redraw();
+
+    var save = h("button", { class: "btn", type: "button", text: "บันทึก" });
+    var cancel = h("button", { class: "btn ghost", type: "button", text: "ยกเลิก", onclick: closeOverlay });
+
+    save.addEventListener("click", async function () {
+      var title = fTitle.value.trim();
+      if (!title) { note.textContent = "กรอกชื่อเรื่องก่อนบันทึก"; fTitle.focus(); return; }
+      save.disabled = true; cancel.disabled = true; note.textContent = "";
+      var up = [];
+      try {
+        var imgIds = [], pdfObjs = [];
+        for (var i = 0; i < newImages.length; i++) {
+          var label = "กำลังอัปโหลดรูป " + (i + 1) + "/" + newImages.length;
+          note.textContent = label + "…";
+          var iid = await uploadFile(newImages[i], typeOf(newImages[i])); up.push(iid); imgIds.push(iid);
+        }
+        for (var j = 0; j < newPdfs.length; j++) {
+          (function (jj) {
+            note.dataset.pdf = "กำลังอัปโหลด PDF " + (jj + 1) + "/" + newPdfs.length;
+          })(j);
+          note.textContent = note.dataset.pdf + "…";
+          var pid = await uploadFile(newPdfs[j], "application/pdf", function (done, total) { note.textContent = note.dataset.pdf + " (" + done + "/" + total + ")…"; });
+          up.push(pid); pdfObjs.push({ id: pid, name: newPdfs[j].name, size: newPdfs[j].size });
+        }
+        note.textContent = "กำลังบันทึก…";
+        await api("/novel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+          id: editing ? n.id : undefined, cls: cls, title: title, author: fAuthor.value.trim(), synopsis: fSyn.value.trim(),
+          images: keepImages.concat(imgIds), pdfs: keepPdfs.concat(pdfObjs) }) });
+        for (var k = 0; k < removed.length; k++) { try { await api("/file/" + removed[k], { method: "DELETE" }); } catch (e) {} }
+        closeOverlay();
+        setStatus("บันทึก “" + title + "” แล้ว");
+        await loadNovels();
+      } catch (e) {
+        for (var m = 0; m < up.length; m++) { try { await api("/file/" + up[m], { method: "DELETE" }); } catch (x) {} }
+        note.textContent = e.status === 401 ? "หมดเวลาเข้าสู่ระบบ ปิดหน้านี้แล้วเข้าสู่ระบบแอดมินใหม่" : e.message;
+        save.disabled = false; cancel.disabled = false;
+      }
+    });
+
+    d.appendChild(h("div", { class: "field" }, h("label", { for: "f-title", text: "ชื่อเรื่อง" }), fTitle));
+    d.appendChild(h("div", { class: "field" }, h("label", { for: "f-author", text: "ผู้แต่ง" }), fAuthor));
+    d.appendChild(h("div", { class: "field" }, h("label", { for: "f-syn", text: "เรื่องย่อ" }), fSyn));
+    d.appendChild(h("div", { class: "field" }, h("label", { for: "f-img", text: "รูปภาพ (รูปแรกเป็นภาพปก แนะนำรูปแนวนอน)" }), imgIn, imgList));
+    d.appendChild(h("div", { class: "field" }, h("label", { for: "f-pdf", text: "ไฟล์ PDF (ไม่เกิน 20 MB ต่อไฟล์)" }), pdfIn, pdfList));
+    d.appendChild(note);
+    d.appendChild(h("div", { class: "actions" }, save, cancel));
+    openOverlay(d);
+  }
+
+  /* ---------- start ---------- */
+  render();
+  (async function () {
+    if (TOKEN) { try { await api("/me"); } catch (e) { if (e.status === 401) { setToken(""); render(); } } }
+    await loadNovels();
+  })();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && overlay.hidden) loadNovels(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "novel-library",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "คลังนิยายแยกตามห้อง เก็บข้อมูลและไฟล์ใน Netlify Blobs",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
