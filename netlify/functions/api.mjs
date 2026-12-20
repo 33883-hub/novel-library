@@ -7,7 +7,7 @@
 import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
 
-const CLASSES = ["5-1", "5-2", "5-3"];
+const CLASSES = ["5-1", "5-2", "5-3", "5-4", "5-5"];
 const FILE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
 const MAX_FILE = 20 * 1024 * 1024;
 const MAX_CHUNK = 4 * 1024 * 1024;
